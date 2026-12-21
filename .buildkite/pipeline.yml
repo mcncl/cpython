@@ -1,25 +1,4 @@
 steps:
-  - label: Android emulator prerequisites
+  - label: Expand full build matrix
     agents: {queue: linux-medium}
-    command: |
-      uname -m
-      cat /etc/os-release
-      command -v docker || true
-      ls -l /dev/kvm
-      python3 -c 'import fcntl; print("KVM API", fcntl.ioctl(open("/dev/kvm", "r+b"), 0xAE00))'
-  - label: ARM64 build host
-    agents: {queue: linux-arm-medium}
-    command: |
-      cat /etc/os-release
-      command -v docker || true
-      test "$$(uname -m)" = aarch64
-  - label: Apple SDKs and simulators
-    agents: {queue: mac-medium}
-    command: |
-      sw_vers
-      xcodebuild -version
-      xcrun simctl list runtimes
-      xcrun --sdk iphonesimulator --show-sdk-version
-  - label: Windows C++ toolchain
-    agents: {queue: windows-medium}
-    command: powershell -NoProfile -File .buildkite/windows.ps1
+    command: python3 .buildkite/matrix.py | buildkite-agent pipeline upload
