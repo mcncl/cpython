@@ -21,18 +21,18 @@ tail-call builds (Visual Studio 2022 lacks the v145 toolset).
 
 ## Host requirements
 
-Apple jobs need Xcode, an iOS
-simulator and Homebrew. Linux jobs use Docker and Ubuntu 26.04. The TSan
+Apple jobs need Xcode, an iOS simulator and Homebrew.
+Linux jobs use Docker and Ubuntu 26.04. The TSan
 and MSan jobs set `vm.mmap_rnd_bits` on disposable job VMs.
 
 ## Validation status
 
 This is an experimental port. The complete matrix has not passed.
-Windows builds each configuration once. Five agents download the same
-artifact and partition the sorted module list. Each agent checks that
-regrtest selects exactly the requested modules before it runs them.
-`--fromfile` would truncate split package names. Other platforms still run
-their suites in one job per configuration.
+Each Windows and iOS build feeds five test shards. Each sanitizer build
+feeds four. The iOS shards use a common module list from the build Python.
+Windows and sanitizer shards check their selections with regrtest before
+running them. `--fromfile` would truncate split package names. The extra
+free-threaded TSan parallel suite runs once, on the first shard.
 
 The compiler cache stores ccache entries, not build trees. Each job runs
 configure and make again, so restored object timestamps cannot cause make

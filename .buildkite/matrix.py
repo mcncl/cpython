@@ -16,8 +16,10 @@ for arch, mode in [('Win32', 'debug'), ('x64', 'debug'), ('x64', 'debugt')]:
         depends_on=key, parallelism=5)
 
 for mode in ['standard', 'free-threading']:
-    job(f'iOS {mode}', 'mac-medium', 'python3 Platforms/Apple ci iOS --fast-ci'
-        + (' --abiflags t' if mode == 'free-threading' else ''))
+    key = f'ios-{mode}'
+    job(key, 'mac-medium', f'bash .buildkite/ios.sh {mode}', key=key)
+    job(key + ' tests %n', 'mac-medium', f'bash .buildkite/ios.sh {mode} test',
+        depends_on=key, parallelism=5)
     job(f'macOS {mode}', 'mac-medium', f'bash .buildkite/mac.sh {mode}')
 
 for queue, checks in {
@@ -35,5 +37,8 @@ for queue, checks in {
         label = queue + '-' + check
         job(label, queue, f'bash .buildkite/linux.sh {check}', key=label.replace('.', '-'),
             depends_on=['linux-medium-docs'] if check == 'html-ids' else [])
+        if 'San' in check:
+            job(label + ' tests %n', queue, f'bash .buildkite/linux.sh {check} test',
+                depends_on=label, parallelism=4)
 
 print(json.dumps({'steps': steps}))

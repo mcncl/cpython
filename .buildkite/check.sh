@@ -16,8 +16,8 @@ with open(f"{os.environ['GITHUB_WORKSPACE']}/.github/workflows/{file}.yml") as f
 run, = [s['run'] for s in steps if s.get('name') == name]
 if '${{' in run:
     sys.exit(f'Unsupported expression in {name}')
-# The outer job sets this on its VM. Docker mounts /proc/sys read-only.
-run = run.replace('sudo sysctl -w vm.mmap_rnd_bits=28', 'test "$(cat /proc/sys/vm/mmap_rnd_bits)" = 28')
+# The outer job sets and verifies this on its VM before starting Docker.
+run = run.replace('sudo sysctl -w vm.mmap_rnd_bits=28', '')
 print(run)
 PY
     )
@@ -48,9 +48,12 @@ case $CONFIGURATION in
         done ;;
     lazy)
         export EXCLUDE_FILE=Lib/test/lazy_imports_all_exclude.txt
-        for name in 'Configure CPython' 'Build CPython' 'Display build info' 'Verify lazy imports are fully enabled' 'Build test list (all tests minus the known-failing exclusions)' 'Run tests with lazy imports' 'Verify excluded tests still need exclusion'; do
+        for name in 'Configure CPython' 'Build CPython' 'Display build info' 'Verify lazy imports are fully enabled' 'Build test list (all tests minus the known-failing exclusions)'; do
             step reusable-test-lazy-imports-all test-lazy-imports-all "$name"
-        done ;;
+        done
+        # Keep file and directory inode checks on the same filesystem.
+        xvfb-run xargs -a run_tests.txt ./python -X lazy_imports=all -m test --fast-ci --timeout=900 --tempdir=/tmp < /dev/null
+        step reusable-test-lazy-imports-all test-lazy-imports-all 'Verify excluded tests still need exclusion' ;;
     openssl-*|aws-lc-*)
         export SSLLIB_NAME=openssl
         if [[ $CONFIGURATION == aws-lc-* ]]; then export SSLLIB_NAME=aws-lc; fi
@@ -106,8 +109,8 @@ case $CONFIGURATION in
         flags=(--with-pydebug)
         tests=()
         case $CONFIGURATION in
-            ASan) flags+=(--with-address-sanitizer --without-pymalloc); ssl_library ;;
-            TSan*) flags+=(--with-thread-sanitizer); tests+=(--tsan); ssl_library --tsan ;;
+            ASan) flags+=(--with-address-sanitizer --without-pymalloc) ;;
+            TSan*) flags+=(--with-thread-sanitizer); tests+=(--tsan) ;;
             UBSan) flags+=(--with-undefined-behavior-sanitizer --with-strict-overflow) ;;
             MSan) flags=(--with-memory-sanitizer --with-assertions) ;;
         esac
@@ -119,11 +122,20 @@ case $CONFIGURATION in
         fi
         step reusable-san build-san-reusable "${CONFIGURATION%%-*} option setup"
         trap 'find . -name "san_log.*" -exec head -n 1000 {} +' EXIT
-        ./configure --config-cache OPT='-O2 -g' "${flags[@]}"
-        make -j4
-        make pythoninfo
-        ./python -m test "${tests[@]}" -j4 -W --timeout=900 --slowest --peak-memory-usage
-        if [[ $CONFIGURATION == TSan-free-threading ]]; then step reusable-san build-san-reusable 'Parallel tests'; fi ;;
+        if [[ $PHASE == build ]]; then
+            case $CONFIGURATION in
+                ASan) ssl_library ;;
+                TSan*) ssl_library --tsan ;;
+            esac
+            ./configure --config-cache OPT='-O2 -g' "${flags[@]}"
+            make -j4
+            make pythoninfo
+        else
+            ./python .buildkite/shard.py "${tests[@]}" -j4 -W --timeout=900 --slowest --peak-memory-usage --tempdir=/tmp
+            if [[ $CONFIGURATION == TSan-free-threading && $BUILDKITE_PARALLEL_JOB == 0 ]]; then
+                step reusable-san build-san-reusable 'Parallel tests'
+            fi
+        fi ;;
     wasi)
         curl -fsSL https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-arm64-linux.tar.gz | tar xz -C /work
         curl -fsSL https://github.com/bytecodealliance/wasmtime/releases/download/v48.0.2/wasmtime-v48.0.2-aarch64-linux.tar.xz | tar xJ -C /work
@@ -145,7 +157,12 @@ case $CONFIGURATION in
         export branch_base=origin/main branch_pr=HEAD
         case $CONFIGURATION in
             docs)
-                for name in 'Install build dependencies' 'Build HTML documentation' 'Check warnings' 'Build list of changes'; do step reusable-docs build-doc "$name"; done
+                step reusable-docs build-doc 'Install build dependencies'
+                # The workflow checks nitpicky warnings against the baseline separately.
+                make -C Doc PYTHON=../python SPHINXERRORHANDLING='' \
+                    SPHINXOPTS='--quiet --nitpicky --warning-file sphinx-warnings.txt' html
+                step reusable-docs build-doc 'Check warnings'
+                step reusable-docs build-doc 'Build list of changes'
                 python Doc/tools/check-html-ids.py collect Doc/build/html -o html-ids-head.json.gz ;;
             doctest)
                 for name in 'Configure CPython' 'Build CPython' 'Install build dependencies' 'Run documentation doctest'; do step reusable-docs doctest "$name"; done ;;

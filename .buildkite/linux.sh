@@ -21,24 +21,43 @@ fi
 if [[ $1 == html-ids ]]; then
     buildkite-agent artifact download html-ids-head.json.gz . --step linux-medium-docs
 fi
-buildkite-agent cache restore --name compiler
+export PHASE=${2:-build}
+if [[ $PHASE == test ]]; then
+    buildkite-agent artifact download "$1.tar" . --step "linux-medium-$1"
+    tar -xf "$1.tar"
+else
+    buildkite-agent cache restore --name compiler
+fi
 mkdir -p .ccache
 echo /.ccache/ >> .git/info/exclude
 case $1 in
-    TSan*|MSan) sysctl -w vm.mmap_rnd_bits=28 ;;
+    TSan*|MSan)
+        sysctl -w vm.mmap_rnd_bits=28
+        test "$(sysctl -n vm.mmap_rnd_bits)" = 28 ;;
 esac
-docker run --rm "${mirror[@]}" -v "$PWD:/work/src" -w /work/src -e CONFIGURATION \
+docker run --rm --tmpfs /tmp:exec,mode=1777 "${mirror[@]}" -v "$PWD:/work/src" -w /work/src -e CONFIGURATION \
+    -e PHASE -e BUILDKITE_PARALLEL_JOB -e BUILDKITE_PARALLEL_JOB_COUNT \
     -e DEBIAN_FRONTEND=noninteractive -e FORCE_COLOR=1 ubuntu:26.04 bash -ec '
     apt-get update
     apt-get install -y --no-install-recommends ca-certificates git sudo python3-yaml python-is-python3 python3-venv xauth ccache xz-utils unzip
-    bash .github/workflows/posix-deps-apt.sh
+    case $CONFIGURATION in
+        docs|html-ids|epub|c-api) apt-get install -y make ;;
+        *) bash .github/workflows/posix-deps-apt.sh ;;
+    esac
     case $CONFIGURATION in
         *San*|bolt) apt-get install -y clang llvm-21 bolt-21 libclang-rt-21-dev ;;
+        aws-lc-*) apt-get install -y golang-go ;;
         doctest) apt-get install -y wamerican ;;
         epub) apt-get install -y default-jre-headless ;;
     esac
     chown -R ubuntu /work
     if [[ $CONFIGURATION == emscripten ]]; then echo "ubuntu ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/ubuntu; fi
-    exec sudo -Hu ubuntu CONFIGURATION="$CONFIGURATION" FORCE_COLOR=1 bash .buildkite/check.sh'
+    exec sudo -Hu ubuntu CONFIGURATION="$CONFIGURATION" FORCE_COLOR=1 PHASE="$PHASE" \
+        BUILDKITE_PARALLEL_JOB="$BUILDKITE_PARALLEL_JOB" BUILDKITE_PARALLEL_JOB_COUNT="$BUILDKITE_PARALLEL_JOB_COUNT" bash .buildkite/check.sh'
+if [[ $PHASE == test ]]; then exit 0; fi
+if [[ $1 == *San* ]]; then
+    tar --exclude=.git --exclude=.ccache --exclude="./$1.tar" -cf "$1.tar" .
+    buildkite-agent artifact upload "$1.tar"
+fi
 buildkite-agent cache save --name compiler
 if [[ $1 == docs ]]; then buildkite-agent artifact upload html-ids-head.json.gz; fi

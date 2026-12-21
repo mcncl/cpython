@@ -14,7 +14,13 @@ if ($phase -eq 'test') {
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     tar -xf "$key.tar"
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
-    & $python .buildkite/shard.py --fast-ci
+    # rt.bat defaults to amd64 when invoked without a platform by test_regrtest.
+    if ($arch -eq 'Win32') { $env:PREFIX = "$PWD\PCbuild\win32" }
+    # Give the interpreter a console instead of the agent's NUL input device.
+    $process = Start-Process $python -ArgumentList '.buildkite/shard.py','--fast-ci' `
+        -RedirectStandardOutput stdout.log -RedirectStandardError stderr.log -Wait -PassThru
+    Get-Content stdout.log,stderr.log
+    exit $process.ExitCode
 } else {
     & .\PCbuild\build.bat @flags
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
