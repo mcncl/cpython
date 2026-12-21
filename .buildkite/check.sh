@@ -1,6 +1,6 @@
 set -eo pipefail
 export GITHUB_WORKSPACE=$PWD GITHUB_ENV=/work/env TERM=linux
-export PATH="/usr/lib/ccache:$PATH" CCACHE_DIR="$PWD/.ccache"
+export PATH="/usr/lib/ccache:$PATH"
 export OPENSSL_VER=3.5.10 MULTISSL_DIR="$PWD/multissl"
 export OPENSSL_DIR="$MULTISSL_DIR/openssl/$OPENSSL_VER"
 touch "$GITHUB_ENV"
@@ -74,6 +74,13 @@ case $CONFIGURATION in
         ssl_step 'SSL tests' ;;
     standard|free-threading|bolt|hypothesis)
         export PYTHONSTRICTEXTENSIONBUILD=1 LD_LIBRARY_PATH="$OPENSSL_DIR/lib"
+        if [[ $PHASE == test ]]; then
+            cd /work/cpython-builddir
+            tests=()
+            if [[ $CONFIGURATION == standard && $(uname -m) == aarch64 ]]; then tests=(-u cpu); fi
+            xvfb-run ./python ../cpython-ro-srcdir/.buildkite/shard.py --fast-ci --timeout= "${tests[@]}"
+            exit 0
+        fi
         ssl_library
         mkdir /work/cpython-builddir /work/cpython-ro-srcdir
         cp -a . /work/cpython-ro-srcdir/
@@ -100,9 +107,8 @@ case $CONFIGURATION in
             step build test-hypothesis 'Create hypothesis venv'
             step build test-hypothesis 'Run tests'
         else
-            tests=''
-            if [[ $CONFIGURATION == standard && $(uname -m) == aarch64 ]]; then tests='-u cpu'; fi
-            xvfb-run make ci EXTRATESTOPTS="$tests"
+            tar -C /work --exclude=.git --exclude=.ccache --exclude=cpython-ro-srcdir/multissl \
+                -cf "$GITHUB_WORKSPACE/$CONFIGURATION.tar" cpython-builddir cpython-ro-srcdir src/multissl src/.buildkite src/.github
         fi ;;
     *San*)
         export CC=clang CXX=clang++ SAN_LOG_OPTION="log_path=$PWD/san_log" SUPPRESSIONS_SUFFIX=''

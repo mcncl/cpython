@@ -37,8 +37,8 @@ for queue, checks in {
         label = queue + '-' + check
         job(label, queue, f'bash .buildkite/linux.sh {check}', key=label.replace('.', '-'),
             depends_on=['linux-medium-docs'] if check == 'html-ids' else [])
-        if 'San' in check:
-            job(label + ' tests %n', queue, f'bash .buildkite/linux.sh {check} test',
+        if 'San' in check or check in ('standard', 'free-threading', 'bolt'):
+            job(label + ' tests %n', queue, f'bash .buildkite/linux.sh {check} test {label}',
                 depends_on=label, parallelism=4)
 
 print(json.dumps({'steps': steps}))

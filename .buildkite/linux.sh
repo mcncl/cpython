@@ -23,21 +23,35 @@ if [[ $1 == html-ids ]]; then
 fi
 export PHASE=${2:-build}
 if [[ $PHASE == test ]]; then
-    buildkite-agent artifact download "$1.tar" . --step "linux-medium-$1"
-    tar -xf "$1.tar"
+    buildkite-agent artifact download "$1.tar" . --step "$3"
 else
     buildkite-agent cache restore --name compiler
 fi
-mkdir -p .ccache
+mkdir -p .ccache multissl
 echo /.ccache/ >> .git/info/exclude
+source_mount=(-v "$PWD:/work/src")
+# Workers create files in the build tree, even with --tempdir. OverlayFS
+# can report different devices for files and directories in that tree.
+if [[ $PHASE == test || $1 == lazy || $1 == emscripten ]]; then
+    source_mount=(-v "$PWD:/checkout" --tmpfs /work/src:exec)
+fi
 case $1 in
     TSan*|MSan)
         sysctl -w vm.mmap_rnd_bits=28
         test "$(sysctl -n vm.mmap_rnd_bits)" = 28 ;;
 esac
-docker run --rm --tmpfs /tmp:exec,mode=1777 "${mirror[@]}" -v "$PWD:/work/src" -w /work/src -e CONFIGURATION \
+docker run --rm --tmpfs /tmp:exec,mode=1777 "${mirror[@]}" "${source_mount[@]}" -w /work/src -e CONFIGURATION \
     -e PHASE -e BUILDKITE_PARALLEL_JOB -e BUILDKITE_PARALLEL_JOB_COUNT \
     -e DEBIAN_FRONTEND=noninteractive -e FORCE_COLOR=1 ubuntu:26.04 bash -ec '
+    if [[ $PHASE == test && $CONFIGURATION == *San* ]]; then
+        tar -xf "/checkout/$CONFIGURATION.tar"
+    elif [[ $PHASE == test ]]; then
+        tar -C /work -xf "/checkout/$CONFIGURATION.tar"
+    elif [[ -d /checkout ]]; then
+        cp -a /checkout/. .
+        chown -R ubuntu /checkout/.ccache
+        export CCACHE_DIR=/checkout/.ccache
+    fi
     apt-get update
     apt-get install -y --no-install-recommends ca-certificates git sudo python3-yaml python-is-python3 python3-venv xauth ccache xz-utils unzip
     case $CONFIGURATION in
@@ -52,11 +66,13 @@ docker run --rm --tmpfs /tmp:exec,mode=1777 "${mirror[@]}" -v "$PWD:/work/src" -
     esac
     chown -R ubuntu /work
     if [[ $CONFIGURATION == emscripten ]]; then echo "ubuntu ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/ubuntu; fi
-    exec sudo -Hu ubuntu CONFIGURATION="$CONFIGURATION" FORCE_COLOR=1 PHASE="$PHASE" \
+    exec sudo -Hu ubuntu CONFIGURATION="$CONFIGURATION" FORCE_COLOR=1 PHASE="$PHASE" CCACHE_DIR="${CCACHE_DIR:-$PWD/.ccache}" \
         BUILDKITE_PARALLEL_JOB="$BUILDKITE_PARALLEL_JOB" BUILDKITE_PARALLEL_JOB_COUNT="$BUILDKITE_PARALLEL_JOB_COUNT" bash .buildkite/check.sh'
 if [[ $PHASE == test ]]; then exit 0; fi
 if [[ $1 == *San* ]]; then
     tar --exclude=.git --exclude=.ccache --exclude="./$1.tar" -cf "$1.tar" .
+fi
+if [[ -f $1.tar ]]; then
     buildkite-agent artifact upload "$1.tar"
 fi
 buildkite-agent cache save --name compiler

@@ -28,9 +28,10 @@ and MSan jobs set `vm.mmap_rnd_bits` on disposable job VMs.
 ## Validation status
 
 This is an experimental port. The complete matrix has not passed.
-Each Windows and iOS build feeds five test shards. Each sanitizer build
-feeds four. The iOS shards use a common module list from the build Python.
-Windows and sanitizer shards check their selections with regrtest before
+Each Windows and iOS build feeds five test shards. The sanitizer, Ubuntu
+debug, free-threaded Ubuntu and BOLT builds each feed four shards.
+The iOS shards use a common module list from the build Python.
+Windows and Linux shards check their selections with regrtest before
 running them. `--fromfile` would truncate split package names. The extra
 free-threaded TSan parallel suite runs once, on the first shard.
 

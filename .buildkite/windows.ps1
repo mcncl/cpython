@@ -17,8 +17,8 @@ if ($phase -eq 'test') {
     # rt.bat defaults to amd64 when invoked without a platform by test_regrtest.
     if ($arch -eq 'Win32') { $env:PREFIX = "$PWD\PCbuild\win32" }
     # Give the interpreter a console instead of the agent's NUL input device.
-    $process = Start-Process $python -ArgumentList '.buildkite/shard.py','--fast-ci' `
-        -RedirectStandardOutput stdout.log -RedirectStandardError stderr.log -Wait -PassThru
+    $process = Start-Process cmd.exe -Wait -PassThru -ArgumentList `
+        "/d /c $python .buildkite/shard.py --fast-ci <CONIN`$ >stdout.log 2>stderr.log"
     Get-Content stdout.log,stderr.log
     exit $process.ExitCode
 } else {

@@ -7,6 +7,7 @@ brew install make ccache
 PATH="$(brew --prefix ccache)/libexec:$PATH"
 export CCACHE_DIR="$PWD/.ccache" CCACHE_BASEDIR="$PWD" CONFIGURATION="mac-$1"
 buildkite-agent cache restore --name compiler
+mkdir -p .ccache multissl
 flags=()
 if [[ $1 == free-threading ]]; then flags+=(--disable-gil); fi
 MACOSX_DEPLOYMENT_TARGET=10.15 GDBM_CFLAGS="-I$(brew --prefix gdbm)/include" \

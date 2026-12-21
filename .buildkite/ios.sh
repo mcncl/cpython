@@ -12,7 +12,7 @@ if [[ $2 != test ]]; then
     python3 Platforms/Apple build iOS build "${flags[@]}"
     python3 Platforms/Apple build iOS "$host" "${flags[@]}"
     python=$dir/build/python
-    if [[ ! -x $python ]]; then python=$dir/build/python.exe; fi
+    if [[ ! -f $python ]]; then python=$dir/build/python.exe; fi
     "$python" -m test --list-tests > modules.txt
     tar -cf "$key.tar" "$framework" modules.txt
     buildkite-agent artifact upload "$key.tar"
