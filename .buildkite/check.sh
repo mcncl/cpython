@@ -23,7 +23,7 @@ PY
     )
     echo "--- $3"
     bash -eo pipefail -c "$script"
-    while IFS= read -r line; do export "$line"; done < "$GITHUB_ENV"
+    while IFS= read -r line; do export "${line?}"; done < "$GITHUB_ENV"
 }
 
 ssl_library() {
@@ -81,7 +81,7 @@ case $CONFIGURATION in
         if [[ $CONFIGURATION != hypothesis ]]; then opts+=(--enable-safety); fi
         if [[ $CONFIGURATION == free-threading ]]; then opts+=(--disable-gil); fi
         if [[ $CONFIGURATION == bolt ]]; then
-            export PATH="$(llvm-config-21 --bindir):$PATH"
+            PATH="$(llvm-config-21 --bindir):$PATH"
             opts+=(--enable-bolt)
         fi
         PROFILE_TASK='-m test --pgo --ignore test_unpickle_module_race' ../cpython-ro-srcdir/configure "${opts[@]}"

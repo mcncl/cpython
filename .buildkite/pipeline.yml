@@ -1,16 +1,4 @@
 steps:
-  - label: Android x86_64
+  - label: Expand full build matrix
     agents: {queue: linux-medium}
-    command: bash .buildkite/android.sh x86_64
-  - label: Android aarch64
-    agents: {queue: mac-medium}
-    command: bash .buildkite/android.sh aarch64
-  - label: Windows tail-call
-    agents: {queue: windows-medium}
-    command: powershell -NoProfile -File .buildkite/windows.ps1 x64 tail
-  - label: C API docs
-    agents: {queue: linux-medium}
-    command: bash .buildkite/linux.sh c-api
-  - label: ARM64 C API docs
-    agents: {queue: linux-arm-medium}
-    command: bash .buildkite/linux.sh c-api
+    command: python3 .buildkite/matrix.py | buildkite-agent pipeline upload
