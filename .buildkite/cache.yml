@@ -1,0 +1,4 @@
+caches:
+  - name: compiler
+    cache_key: [ccache-v1, {agent: os}, {agent: arch}, {env: CONFIGURATION}, {checksum: configure}]
+    target_paths: [.ccache]

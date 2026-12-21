@@ -10,7 +10,9 @@ def main():
     cmd = [sys.executable, '-m', 'test', *sys.argv[1:]]
 
     def discover(names):
-        output = subprocess.check_output([*cmd, '--list-tests', *names], text=True)
+        # CI re-exec prints its command to stdout before the test list.
+        output = subprocess.check_output(
+            [*cmd, '--dont-add-python-opts', '--list-tests', *names], text=True)
         return sorted(output.splitlines())
 
     # --fast-ci randomises the order independently on every agent.

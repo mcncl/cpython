@@ -22,6 +22,12 @@ if ($phase -eq 'test') {
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     & $python .buildkite/shard.py --fast-ci
 } else {
+    if ($mode.StartsWith('tail')) {
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $vs = & $vswhere -products '*' -prerelease -latest -version '[18.0,)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (!$vs) { throw 'Tail calls require Visual Studio 2026 with v145' }
+        $env:MSBUILD = "$vs\MSBuild\Current\Bin\MSBuild.exe"
+    }
     & .\PCbuild\build.bat @flags
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     & $python -m test.pythoninfo
