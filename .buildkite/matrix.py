@@ -19,7 +19,7 @@ for mode in ['standard', 'free-threading']:
     key = f'ios-{mode}'
     job(key, 'mac-medium', f'bash .buildkite/ios.sh {mode}', key=key)
     job(key + ' tests %n', 'mac-medium', f'bash .buildkite/ios.sh {mode} test',
-        depends_on=key, parallelism=5)
+        depends_on=key, parallelism=2)
     job(f'macOS {mode}', 'mac-medium', f'bash .buildkite/mac.sh {mode}')
 
 for queue, checks in {

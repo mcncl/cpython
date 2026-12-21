@@ -13,6 +13,8 @@ if [[ $2 != test ]]; then
     python3 Platforms/Apple build iOS "$host" "${flags[@]}"
     python=$dir/build/python
     if [[ ! -f $python ]]; then python=$dir/build/python.exe; fi
+    # Otherwise regrtest prints the file limit change into the module list.
+    if [[ $(ulimit -Sn) -lt 1024 ]]; then ulimit -Sn 1024; fi
     "$python" -m test --list-tests > modules.txt
     tar -cf "$key.tar" "$framework" modules.txt
     buildkite-agent artifact upload "$key.tar"

@@ -21,10 +21,17 @@ def main():
         return sorted(output.splitlines())
 
     # --fast-ci randomises the order independently on every agent.
-    tests = sorted(Path('modules.txt').read_text().splitlines()) if ios else discover([])
+    tests = Path('modules.txt').read_text().splitlines() if ios else discover([])
+    for name in tests:
+        if not name.startswith(('test_', 'test.')):
+            sys.exit(f'Unexpected output from test discovery: {name!r}')
     if len(tests) < count or len(set(tests)) != len(tests):
         sys.exit('Empty shard or duplicate module in discovery')
-    selected = tests[index::count]
+    if ios:
+        # Keep consecutive tests together in the single-process simulator.
+        selected = tests[len(tests) * index // count:len(tests) * (index + 1) // count]
+    else:
+        selected = tests[index::count]
     # --fromfile only reads the first test_* component of a dotted name.
     if not ios and discover(selected) != selected:
         sys.exit('regrtest changed the selected modules')
