@@ -4,25 +4,24 @@ Upload `.buildkite/pipeline.yml` from a Linux x64 agent. The matrix runs
 without a changed-file filter. A failed command fails the build. The build
 result replaces the GitHub branch protection aggregation job.
 
-The matrix targets the following checks from `build.yml`:
+The matrix targets 36 configurations from `build.yml`. Shards and pipeline
+uploads count towards runtime and compute, not the configuration count.
 
 | Queue | Configurations |
 | --- | --- |
-| `linux-medium` | Ubuntu debug, free-threading and BOLT; six SSL builds including FIPS; five sanitizer builds; Android x86_64; Emscripten; cross build; lazy imports; Hypothesis; Autoconf; generated files; C API docs; HTML, HTML IDs, EPUB and doctest |
-| `linux-arm-medium` | Ubuntu debug with CPU tests, free-threading, installed Python and WASI |
-| `mac-medium` | macOS and iOS, each with and without the GIL; Android aarch64 package |
-| `windows-medium` | Win32 debug; x64 debug and tail-call release, each with and without the GIL |
+| `linux-medium` (25) | Ubuntu debug, free-threading and BOLT; OpenSSL 1.1.1w, 3.5.10 and 4.0.4, FIPS on 3.5.10 and 4.0.4, AWS-LC 5.15.0; ASan, MSan, UBSan, TSan and free-threaded TSan; Emscripten; cross build; lazy imports; Hypothesis; Autoconf; generated files; C API docs; HTML, HTML IDs, EPUB and doctest |
+| `linux-arm-medium` (4) | Ubuntu debug with CPU tests, free-threading, installed Python and WASI |
+| `mac-medium` (4) | macOS and iOS, each with and without the GIL |
+| `windows-medium` (3) | Switch-case debug: Win32 and x64, plus free-threaded x64 |
 
 Intel Mac and Windows ARM64/ARM64EC require other hardware. CIFuzz uses
 Google's OSS-Fuzz GitHub actions and GitHub SARIF uploads. This pipeline
-does not run CIFuzz. As in the upstream workflow, Linux runs the Android
-emulator and macOS builds the Android package only.
+excludes CIFuzz, both Android builds (no licensed SDK) and both Windows
+tail-call builds (Visual Studio 2022 lacks the v145 toolset).
 
 ## Host requirements
 
-Both Android jobs need an Android SDK with accepted licences and the
-command-line tools. Linux also needs KVM and Java. Windows tail calls need
-Visual Studio 2026 with the v145 C++ toolset. Apple jobs need Xcode, an iOS
+Apple jobs need Xcode, an iOS
 simulator and Homebrew. Linux jobs use Docker and Ubuntu 26.04. The TSan
 and MSan jobs set `vm.mmap_rnd_bits` on disposable job VMs.
 

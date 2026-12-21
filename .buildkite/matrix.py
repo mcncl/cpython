@@ -8,16 +8,12 @@ def job(label, queue, command, **options):
                       timeout_in_minutes=60, **options))
 
 
-for arch, queue in [('x86_64', 'linux-medium'), ('aarch64', 'mac-medium')]:
-    job(f'Android {arch}', queue, f'bash .buildkite/android.sh {arch}')
-
-for arch, mode in [('Win32', 'debug'), ('x64', 'debug'), ('x64', 'tail')]:
-    for suffix in (['', 't'] if arch == 'x64' else ['']):
-        key = f'win-{arch}-{mode}{suffix}'
-        cmd = f'powershell -NoProfile -File .buildkite/windows.ps1 {arch} {mode}{suffix}'
-        job(key, 'windows-medium', cmd, key=key)
-        job(key + ' tests %n', 'windows-medium', cmd + ' test',
-            depends_on=key, parallelism=5)
+for arch, mode in [('Win32', 'debug'), ('x64', 'debug'), ('x64', 'debugt')]:
+    key = f'win-{arch}-{mode}'
+    cmd = f'powershell -NoProfile -File .buildkite/windows.ps1 {arch} {mode}'
+    job(key, 'windows-medium', cmd, key=key)
+    job(key + ' tests %n', 'windows-medium', cmd + ' test',
+        depends_on=key, parallelism=5)
 
 for mode in ['standard', 'free-threading']:
     job(f'iOS {mode}', 'mac-medium', 'python3 Platforms/Apple ci iOS --fast-ci'
